@@ -1150,13 +1150,16 @@ function loginScreen() {
   const tg = window.Telegram && Telegram.WebApp; if (tg && tg.initData !== undefined) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#0e2a47'); tg.setBackgroundColor('#eef3f9'); } catch (e) {} }
   if (!window.firebase || !FIREBASE_CONFIG.apiKey) { sync.textContent = 'Firebase не настроен'; S.err = 'config'; render(); return; }
   firebase.initializeApp(FIREBASE_CONFIG);
+  const inTg = !!(tg && tg.initData);
   const db = firebase.firestore();
-  try { await db.enablePersistence({synchronizeTabs: true}); } catch (e) {}
+  /* Telegram's built-in browser blocks Firestore streaming and can hang on offline storage: use long polling and no persistence there */
+  try { db.settings(inTg ? {experimentalForceLongPolling: true, merge: true} : {experimentalAutoDetectLongPolling: true, merge: true}); } catch (e) {}
+  if (!inTg) { try { await db.enablePersistence({synchronizeTabs: true}); } catch (e) {} }
   let user = await new Promise(r => { const u = firebase.auth().onAuthStateChanged(x => { u(); r(x); }); });
   if (!user) { sync.textContent = 'Нужен вход'; user = await loginScreen(); }
   S.user = user; sync.textContent = 'Подключаюсь…';
-  S.db = db;
-  const timer = setTimeout(() => { sync.textContent = 'Нет связи с хранилищем — данные могут быть неактуальны'; }, 10000);
+  S.db = db; S.login = false; render();
+  const timer = setTimeout(() => { sync.textContent = 'Медленная связь, жду данные…'; }, 15000);
   const done = new Set();
   const ok = (name, fromCache) => { if (!fromCache) done.add(name); if (done.size >= 5) { clearTimeout(timer); sync.textContent = 'Сохранено в облаке'; } };
   const err = e => { clearTimeout(timer); sync.textContent = e && e.code === 'permission-denied' ? 'Нет доступа для ' + (S.user?.email || '') : 'Ошибка связи с хранилищем'; S.err = (e && e.code) || 'error'; render(); };
