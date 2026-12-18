@@ -237,7 +237,41 @@ function inPeriod(d) {
   return true;
 }
 
-const photoSrc = p => p && typeof p.photoId === 'string' && /^[A-Za-z0-9_-]+$/.test(p.photoId) ? '/_blob/' + p.photoId : (p && safeImg(p.photo) ? p.photo : '');
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const LS = {get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} }};
+S.ph = {}; S.phv = {};
+/* photos live in their own collection 'photos/{productId}' so the product list stays small; each device keeps a local copy keyed by version */
+const getPh = p => {
+  if (!p || !p.ph) return '';
+  if (S.phv[p.id] === p.ph) return S.ph[p.id];
+  const c = LS.get('fu_ph_' + p.id); if (c) { const i = c.indexOf('|'); if (c.slice(0, i) === String(p.ph) && safeImg(c.slice(i + 1))) { S.ph[p.id] = c.slice(i + 1); S.phv[p.id] = p.ph; return S.ph[p.id]; } }
+  queuePh(p); return BLANK;
+};
+const photoSrc = p => p && typeof p.photoId === 'string' && /^[A-Za-z0-9_-]+$/.test(p.photoId) ? '/_blob/' + p.photoId : (p && safeImg(p.photo) ? p.photo : (p && p.ph ? getPh(p) : ''));
+const phQ = new Map(); let phRun = false;
+function queuePh(p) { if (!S.db || phQ.has(p.id)) return; phQ.set(p.id, p.ph); if (!phRun) setTimeout(runPh, 0); }
+async function runPh() {
+  if (phRun) return; phRun = true;
+  while (phQ.size) {
+    const batch = [...phQ.entries()].slice(0, 6);
+    await Promise.all(batch.map(async ([id, v]) => {
+      try { const d = await S.db.collection('photos').doc(id).get(); const u = d.exists ? d.data().d : ''; if (safeImg(u)) { S.ph[id] = u; S.phv[id] = v; LS.set('fu_ph_' + id, v + '|' + u); } else { S.ph[id] = ''; S.phv[id] = v; } } catch (e) { S.ph[id] = ''; S.phv[id] = v; }
+      phQ.delete(id);
+    }));
+    if (S.tab !== 'calc') render();
+  }
+  phRun = false;
+}
+async function migratePhotos() {
+  const todo = S.products.filter(p => safeImg(p.photo) && !p.photoId); if (!todo.length || S.migr) return; S.migr = true;
+  try {
+    for (let i = 0; i < todo.length; i += 6) {
+      const b = S.db.batch(); const v = Date.now();
+      for (const p of todo.slice(i, i + 6)) { b.set(S.db.collection('photos').doc(p.id), {d: p.photo}); b.update(S.db.collection('products').doc(p.id), {photo: '', ph: v}); S.ph[p.id] = p.photo; S.phv[p.id] = v; LS.set('fu_ph_' + p.id, v + '|' + p.photo); }
+      await b.commit();
+    }
+  } catch (e) {} S.migr = false;
+}
 const safeImg = v => typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
 async function shrink(file) {
   const url = URL.createObjectURL(file);
@@ -462,7 +496,7 @@ const sheet = html => { $('#pn').innerHTML = html; $('#sheet').classList.add('op
 const close = () => { $('#sheet').classList.remove('open'); F = null; render(); };
 
 function productForm(p) {
-  F = {type: 'product', id: p?.id, photo: p?.photoId ? '' : (p?.photo || ''), photoId: p?.photoId || '', qty: {}};
+  F = {type: 'product', id: p?.id, photo: p?.photoId ? '' : (safeImg(p?.photo) ? p.photo : (p?.ph && S.phv[p.id] === p.ph ? S.ph[p.id] : '')), phKeep: !!(p?.ph && S.phv[p.id] !== p.ph), photoId: p?.photoId || '', qty: {}};
   sheet(`<h3>${p ? 'Товар' : 'Новый товар'}</h3>
   <div class="phup">${photoSrc(p) ? `<img id="p_prev" src="${esc(photoSrc(p))}" alt="">` : `<div class="ph0" id="p_prev">нет фото</div>`}<div><label class="btn ghost sm" style="display:inline-flex;align-items:center">Загрузить фото<input type="file" accept="image/*" id="p_file" style="display:none"></label>${photoSrc(p) ? ' <button class="btn ghost sm" data-a="rmPhoto">Убрать</button>' : ''}<div class="mut" style="font-size:12px;margin-top:4px">Фото видно во вкладке «Наличие»</div></div></div>
   <label class="f"><span>Название</span><input id="p_name" value="${esc(p?.name)}" placeholder="Пуховик с мехом"></label>
@@ -680,6 +714,13 @@ const A = {
     const isNew = !F.id; const id = F.id || (S.db ? S.db.collection('products').doc().id : null);
     const pw = $('#p_wh'); const anyQty = Object.values(F.qty || {}).some(v => num(v) > 0);
     if (isNew && pw && anyQty && !pw.value) { pw.focus(); return toast('Выбери склад: Москва или Тюмень'); }
+    if (!d.photoId) {
+      const np = F.photo || ''; d.photo = '';
+      if (np && np !== (old.ph && S.phv[id] === old.ph ? S.ph[id] : '')) {
+        try { await S.db.collection('photos').doc(id).set({d: np}); } catch (e) { return toast('Не получилось сохранить фото'); }
+        d.ph = Date.now(); S.ph[id] = np; S.phv[id] = d.ph; LS.set('fu_ph_' + id, d.ph + '|' + np);
+      } else if (!np && !F.phKeep) { d.ph = 0; if (old.ph) { try { S.db.collection('photos').doc(id).delete(); } catch (e) {} LS.del('fu_ph_' + id); } }
+    }
     if (!(await put('products', id, d))) return;
     if (isNew) {
       const wh = $('#p_wh')?.value || W0(); S.lastWh = wh; let n = 0;
@@ -781,7 +822,7 @@ const A = {
     toast('Остатки обновлены: ' + ch.map(([c, z, d]) => (vname(c, z) || 'шт') + ' ' + (d > 0 ? '+' : '') + d).join(', '));
     close();
   },
-  logout() { confirmBox('Выйти из аккаунта на этом устройстве?', async () => { try { await firebase.auth().signOut(); } catch (e) {} location.reload(); }, 'Выйти', 'Данные останутся в базе.', ''); },
+  logout() { confirmBox('Выйти из аккаунта на этом устройстве?', async () => { try { await firebase.auth().signOut(); } catch (e) {} try { Object.keys(localStorage).filter(k => k.startsWith('fu_')).forEach(k => localStorage.removeItem(k)); } catch (e) {} location.reload(); }, 'Выйти', 'Данные останутся в базе.', ''); },
   async saveSettings() {
     const ws = list($('#s_whs').value); const d = {cny: num($('#s_cny').value), usd: num($('#s_usd').value), usdPerKg: num($('#s_kg').value), commission: num($('#s_com').value), low: num($('#s_low').value), whs: ws.length ? ws : DEF.whs, updated: Date.now()};
     if (await put('settings', 'main', d)) { toast('Курсы сохранены'); for (const [a, b] of [['c_cny', 'cny'], ['c_usd', 'usd'], ['c_kg', 'usdPerKg'], ['c_com', 'commission']]) { const el = $('#' + a); if (el && !el.value) el.value = d[b] || ''; } calcOut(); }
@@ -805,7 +846,7 @@ const A = {
   },
   catOpen: e => catSheet(S.products.find(p => p.id === e.dataset.pid)),
   toggleAvail() { S.avail = !S.avail; render(); },
-  rmPhoto() { F.photo = ''; F.photoId = ''; const pv = $('#p_prev'); if (pv) pv.outerHTML = '<div class="ph0" id="p_prev">нет фото</div>'; },
+  rmPhoto() { F.photo = ''; F.photoId = ''; F.phKeep = false; const pv = $('#p_prev'); if (pv) pv.outerHTML = '<div class="ph0" id="p_prev">нет фото</div>'; },
   async copyCat() {
     const M = model(); const ps = S.products.filter(p => S.cf === 'all' || p.category === S.cf).sort((a, b) => a.name.localeCompare(b.name));
     const list = S.wf === 'all' ? whs() : [S.wf]; const out = ['НАЛИЧИЕ · ' + dshow(today())];
@@ -1106,7 +1147,7 @@ document.addEventListener('change', async e => {
         const bin = atob(dataUrl.split(',')[1]); const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
         const r = await assets.upload(new Blob([u8], {type: 'image/jpeg'}));
         if (F !== f0) return; F.photoId = r.id; F.photo = '';
-      } else { if (F !== f0) return; F.photo = dataUrl; F.photoId = ''; }
+      } else { if (F !== f0) return; F.photo = dataUrl; F.photoId = ''; F.phKeep = false; }
       const pv = $('#p_prev'); if (pv) pv.outerHTML = `<img id="p_prev" src="${F.photoId ? '/_blob/' + F.photoId : F.photo}" alt="">`;
       toast('Фото добавлено — нажми «Сохранить»');
     } catch (err) { toast('Не получилось загрузить фото'); }
@@ -1158,10 +1199,14 @@ function loginScreen() {
   let user = await new Promise(r => { const u = firebase.auth().onAuthStateChanged(x => { u(); r(x); }); });
   if (!user) { sync.textContent = 'Нужен вход'; user = await loginScreen(); }
   S.user = user; sync.textContent = 'Подключаюсь…';
-  S.db = db; S.login = false; render();
+  S.db = db; S.login = false;
+  const CK = 'fu_data_' + user.uid;
+  try { const c = JSON.parse(LS.get(CK) || 'null'); if (c && Array.isArray(c.products)) { for (const k of ['products', 'supplies', 'orders', 'moves']) S[k] = c[k] || []; S.settings = {...DEF, ...(c.settings || {})}; S.ready = true; sync.textContent = 'Обновляю…'; } } catch (e) {}
+  let saveT = null; const saveCache = () => { clearTimeout(saveT); saveT = setTimeout(() => { LS.set(CK, JSON.stringify({products: S.products.map(p => safeImg(p.photo) ? {...p, photo: ''} : p), supplies: S.supplies, orders: S.orders, moves: S.moves, settings: S.settings})); }, 800); };
+  render();
   const timer = setTimeout(() => { sync.textContent = 'Медленная связь, жду данные…'; }, 15000);
   const done = new Set();
-  const ok = (name, fromCache) => { if (!fromCache) done.add(name); if (done.size >= 5) { clearTimeout(timer); sync.textContent = 'Сохранено в облаке'; } };
+  const ok = (name, fromCache) => { if (!fromCache) { done.add(name); saveCache(); } if (done.size >= 5) { clearTimeout(timer); sync.textContent = 'Сохранено в облаке'; } if (name === 'products' && !fromCache) migratePhotos(); };
   const err = e => { clearTimeout(timer); sync.textContent = e && e.code === 'permission-denied' ? 'Нет доступа для ' + (S.user?.email || '') : 'Ошибка связи с хранилищем'; S.err = (e && e.code) || 'error'; render(); };
   for (const col of ['products', 'supplies', 'orders', 'moves']) {
     db.collection(col).onSnapshot(snap => { S[col] = snap.docs.map(d => ({...d.data(), id: d.id})); ok(col, snap.metadata.fromCache); if (col === 'products' && (!snap.metadata.fromCache || snap.size)) S.ready = true; if (S.tab !== 'calc') render(); }, err);
