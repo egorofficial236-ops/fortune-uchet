@@ -42,7 +42,7 @@ claude-header{display:flex;align-items:center;gap:12px;background:var(--navy);co
 .hb{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:12px;min-height:40px;padding:6px 10px;display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;cursor:pointer}.hb svg{width:20px;height:20px}.hb.on{background:var(--acc)}@media(max-width:520px){.hb span{display:none}}
 main{max-width:860px;margin:0 auto;padding:16px}
 </style>
-<claude-header><div class="brand"><div class="logo">F</div><div><b>Fortune · Учёт</b><small id="sync">Подключаюсь…</small></div></div><button class="hb" data-tab="an" aria-label="Аналитика"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg><span>Аналитика</span></button><button class="hb" data-tab="calc" aria-label="Калькулятор цены"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg><span>Калькулятор</span></button></claude-header>
+<claude-header><div class="brand"><div class="logo">F</div><div><b>Fortune · Учёт</b><small id="sync">Подключаюсь…</small></div></div><button class="hb" data-tab="debts" aria-label="Расчёты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10M7 12h10M7 17h6"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg><span>Расчёты</span></button><button class="hb" data-tab="an" aria-label="Аналитика"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg><span>Аналитика</span></button><button class="hb" data-tab="calc" aria-label="Калькулятор цены"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg><span>Калькулятор</span></button></claude-header>
 
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
@@ -164,7 +164,7 @@ const ST_O = {new: 'Новый', shipped: 'Отправлен', done: 'Забр�
 const ST_S = {ordered: 'Заказано', transit: 'В пути', received: 'Принято'};
 const CHANNELS = ['Дропер', 'Авито', 'Ozon', 'Розница', 'Опт', 'Другое'];
 const DEF = {cny: 0, usd: 0, usdPerKg: 0, commission: 0, extra: 0, low: 2, whs: ['Москва', 'Тюмень']};
-const S = {products: [], supplies: [], orders: [], moves: [], settings: {...DEF}, tab: 'home', hist: false, ready: false, err: '', period: 'month', ap: 'month', am: 'prof', im: 'done', cf: 'all', avail: true, wf: 'all', fo: {open: false, sort: 'name', pmin: '', pmax: '', qs: 'all', size: ''}, of: 'active', sf: 'all', q: '', loaded: 0, db: null, ro: false};
+const S = {products: [], supplies: [], orders: [], moves: [], ledger: [], oc: 'all', df: 'drop', dOpen: {}, settings: {...DEF}, tab: 'home', hist: false, ready: false, err: '', period: 'month', ap: 'month', am: 'prof', im: 'done', cf: 'all', avail: true, wf: 'all', fo: {open: false, sort: 'name', pmin: '', pmax: '', qs: 'all', size: ''}, of: 'active', sf: 'all', q: '', loaded: 0, db: null, ro: false};
 
 /* ---------- calculations ---------- */
 const whs = () => { const w = S.settings.whs; return Array.isArray(w) && w.length ? w : DEF.whs; };
@@ -397,10 +397,12 @@ function vStock() {
 function vOrders() {
   const fs = [['active', 'В работе'], ['new', 'Новые'], ['shipped', 'Отправлены'], ['done', 'Забраны'], ['unpaid', 'Не оплачены'], ['returned', 'Возвраты'], ['all', 'Все']];
   const f = S.of; const q = S.q.trim().toLowerCase();
-  let os = S.orders.filter(o => f === 'all' ? true : f === 'active' ? ['new', 'shipped'].includes(o.status) : f === 'unpaid' ? (!o.paid && ['new', 'shipped', 'done'].includes(o.status)) : o.status === f);
+  const chs = [...new Set(S.orders.map(o => o.channel || 'Дропер'))]; if (S.oc !== 'all' && !chs.includes(S.oc)) S.oc = 'all';
+  let os = S.orders.filter(o => S.oc === 'all' || (o.channel || 'Дропер') === S.oc).filter(o => f === 'all' ? true : f === 'active' ? ['new', 'shipped'].includes(o.status) : f === 'unpaid' ? (!o.paid && ['new', 'shipped', 'done'].includes(o.status)) : o.status === f);
   if (q) os = os.filter(o => [o.client, o.dropper, o.city, o.channel, '#' + o.num, String(o.num), o.ext, ...(o.items || []).map(i => iname(i))].join(' ').toLowerCase().includes(q));
   os.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (num(b.num) - num(a.num)) || ((b.created || 0) - (a.created || 0)));
   let h = `<div class="h"><h2>Заказы</h2><button class="btn sm" data-a="newOrder">+ Заказ</button></div>
+  ${chs.length > 1 ? `<div class="chips"><button class="chip ${S.oc === 'all' ? 'on' : ''}" data-oc="all">Все каналы</button>${CHANNELS.filter(c => chs.includes(c)).concat(chs.filter(c => !CHANNELS.includes(c))).map(c => `<button class="chip ${S.oc === c ? 'on' : ''}" data-oc="${esc(c)}">${esc(c)}</button>`).join('')}</div>` : ''}
   <div class="chips">${fs.map(([k, t]) => `<button class="chip ${f === k ? 'on' : ''}" data-of="${k}">${t}</button>`).join('')}</div>
   <input id="q" placeholder="Поиск: клиент, дропер, город, №" value="${esc(S.q)}" style="margin-bottom:12px">`;
   if (!os.length) return h + `<div class="card empty"><b>${S.orders.length ? 'Здесь пусто' : 'Заказов пока нет'}</b><p class="mut">Новый заказ сразу спишет товар с остатка.</p><button class="btn" data-a="newOrder">Записать заказ</button></div>`;
@@ -1065,13 +1067,114 @@ function vAnalytics() {
   return h;
 }
 
+
+/* ---------- settlements: dropper deposits for returns, money owed by droppers and by the Ozon partner ---------- */
+const OFF_ST = ['returned', 'cancelled'];
+const partyOf = o => ((o.dropper || '').trim() || ((o.channel || 'Дропер') === 'Ozon' ? 'Ozon' : 'Без имени'));
+const byDate = (a, b) => (a.date || '').localeCompare(b.date || '') || ((a.created || 0) - (b.created || 0));
+function debts() {
+  const drop = {}, oz = {};
+  const D = n => drop[n] = drop[n] || {name: n, dep: 0, depN: 0, add: 0, used: 0, refunded: 0, owe: 0, unpaid: [], payIn: 0, payAlloc: 0, entries: [], ret: []};
+  const Z = n => oz[n] = oz[n] || {name: n, ship: 0, unpaid: [], unpaidSum: 0, payIn: 0, payAlloc: 0, entries: [], shipN: 0};
+  for (const o of S.orders) {
+    const ch = o.channel || 'Дропер', n = partyOf(o);
+    if (ch === 'Дропер') {
+      if (o.paid && OFF_ST.includes(o.status)) { const d = D(n); d.dep += orderTotal(o); d.depN++; d.ret.push(o); }
+      if (!o.paid && o.status === 'done') { const d = D(n); d.owe += orderTotal(o); d.unpaid.push(o); }
+    } else if (ch === 'Ozon' && ['shipped', 'done'].includes(o.status)) {
+      const z = Z(n); z.ship += orderTotal(o); z.shipN++;
+      if (!o.paid) { z.unpaid.push(o); z.unpaidSum += orderTotal(o); }
+    }
+  }
+  for (const e of S.ledger || []) {
+    if (e.kind === 'drop') { const d = D(e.party); d.entries.push(e); const a = num(e.amount);
+      if (e.type === 'refund') d.refunded += a; else if (e.type === 'use') d.used += a; else if (e.type === 'add') d.add += a; else if (e.type === 'pay') { d.payIn += a; d.payAlloc += num(e.alloc); } }
+    if (e.kind === 'ozon') { const z = Z(e.party); z.entries.push(e); z.payIn += num(e.amount); z.payAlloc += num(e.alloc); }
+  }
+  for (const d of Object.values(drop)) { d.unpaid.sort(byDate); d.bal = d.dep + d.add - d.used - d.refunded; d.credit = d.payIn - d.payAlloc; d.oweNet = d.owe - d.credit; d.entries.sort((a, b) => (b.created || 0) - (a.created || 0)); }
+  for (const z of Object.values(oz)) { z.unpaid.sort(byDate); z.credit = z.payIn - z.payAlloc; z.bal = z.unpaidSum - z.credit; z.entries.sort((a, b) => (b.created || 0) - (a.created || 0)); }
+  return {drop: Object.values(drop), oz: Object.values(oz)};
+}
+const LT = {refund: 'Вернул деньги дроперу', use: 'Зачёл депозит в заказы', add: 'Пополнил депозит вручную', pay: 'Получил оплату', ozon: 'Получил оплату'};
+function vDebts() {
+  const {drop, oz} = debts();
+  const iOwe = drop.reduce((a, d) => a + Math.max(0, d.bal), 0), dOwe = drop.reduce((a, d) => a + Math.max(0, d.oweNet), 0), zOwe = oz.reduce((a, z) => a + Math.max(0, z.bal), 0);
+  let h = `<div class="h"><h2>Расчёты</h2></div>
+  <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+   <div class="card" style="margin:0"><div class="mut" style="font-size:13px;font-weight:700">Я должен дроперам</div><b style="font-size:26px">${rub(iOwe)}</b><div class="mut" style="font-size:12px">депозиты за возвраты</div></div>
+   <div class="card" style="margin:0"><div class="mut" style="font-size:13px;font-weight:700">Мне должны</div><b style="font-size:26px">${rub(dOwe + zOwe)}</b><div class="mut" style="font-size:12px">дроперы ${rub(dOwe)} · Ozon ${rub(zOwe)}</div></div></div>
+  <div class="chips"><button class="chip ${S.df === 'drop' ? 'on' : ''}" data-df="drop">Дроперы</button><button class="chip ${S.df === 'ozon' ? 'on' : ''}" data-df="ozon">Ozon</button></div>`;
+  const hist = (key, entries, extra) => S.dOpen[key] ? `<div style="margin-top:10px;border-top:1px solid var(--line,#e3eaf3);padding-top:8px">${extra}${entries.length ? entries.map(e => `<div class="row" style="font-size:14px"><span class="sp">${dshow(e.date)} · ${esc(e.kind === 'ozon' ? LT.ozon : LT[e.type] || '')}${e.note ? ' <span class="mut">· ' + esc(e.note) + '</span>' : ''}</span><b>${rub(num(e.amount))}</b><button class="btn ghost sm" data-a="delLedger" data-id="${esc(e.id)}" aria-label="Удалить запись">✕</button></div>`).join('') : '<div class="mut" style="font-size:13px">Записей пока нет</div>'}</div>` : '';
+  if (S.df === 'drop') {
+    const L = drop.filter(d => Math.abs(d.bal) > 0.5 || Math.abs(d.oweNet) > 0.5 || S.dOpen['d:' + d.name]).sort((a, b) => (Math.max(0, b.bal) + Math.max(0, b.oweNet)) - (Math.max(0, a.bal) + Math.max(0, a.oweNet)));
+    if (!L.length) h += `<div class="card empty"><b>Долгов нет</b><p class="mut">Сюда попадёт депозит дропера, если у оплаченного им заказа будет «Возврат». И сумма, которую дропер должен тебе за забранные, но не оплаченные заказы.</p></div>`;
+    for (const d of L) {
+      const key = 'd:' + d.name;
+      const ret = d.ret.sort(byDate).map(o => `<div class="row" style="font-size:13px"><span class="sp mut">Возврат ${o.num ? '№' + esc(o.num) : ''} · ${dshow(o.date)}</span><span>${rub(orderTotal(o))}</span></div>`).join('');
+      const un = d.unpaid.map(o => `<div class="row" style="font-size:13px"><span class="sp mut">Не оплачен ${o.num ? '№' + esc(o.num) : ''} · ${dshow(o.doneAt || o.date)}</span><span>${rub(orderTotal(o))}</span></div>`).join('');
+      h += `<div class="card"><div class="row"><b style="font-size:18px">${esc(d.name)}</b><span class="sp"></span><button class="btn ghost sm" data-a="dToggle" data-k="${esc(key)}">${S.dOpen[key] ? 'Скрыть' : 'История'}</button></div>
+      <div class="row" style="margin-top:6px"><span class="sp">Депозит — <b>я должен</b>${d.depN ? ` <span class="mut">· возвратов ${d.depN}</span>` : ''}</span><b class="${d.bal > 0.5 ? 'bad' : ''}" style="font-size:18px">${rub(Math.max(0, d.bal))}</b></div>
+      <div class="row"><span class="sp">Должен мне${d.unpaid.length ? ` <span class="mut">· заказов ${d.unpaid.length}</span>` : ''}</span><b class="${d.oweNet > 0.5 ? 'ok' : ''}" style="font-size:18px">${rub(Math.max(0, d.oweNet))}</b></div>
+      ${d.bal < -0.5 ? `<div class="mut" style="font-size:12px">Списано с депозита больше, чем было: ${rub(-d.bal)}</div>` : ''}${d.oweNet < -0.5 ? `<div class="mut" style="font-size:12px">Аванс от дропера: ${rub(-d.oweNet)}</div>` : ''}
+      <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px">${d.bal > 0.5 && d.oweNet > 0.5 ? `<button class="btn sm" data-a="dUse" data-p="${esc(d.name)}">Зачесть депозит</button>` : ''}${d.bal > 0.5 ? `<button class="btn sm ghost" data-a="dRefund" data-p="${esc(d.name)}">Вернул деньги</button>` : ''}${d.oweNet > 0.5 ? `<button class="btn sm ghost" data-a="dPay" data-p="${esc(d.name)}">Получил оплату</button>` : ''}<button class="btn sm ghost" data-a="dAdd" data-p="${esc(d.name)}">+ В депозит</button></div>
+      ${hist(key, d.entries, ret + un)}</div>`;
+    }
+  } else {
+    const L = oz.filter(z => Math.abs(z.bal) > 0.5 || z.shipN || S.dOpen['z:' + z.name]).sort((a, b) => b.bal - a.bal);
+    if (!L.length) h += `<div class="card empty"><b>Отгрузок на Ozon нет</b><p class="mut">Записывай заказы с каналом «Ozon», в поле «Дропер» укажи, кому отгружаешь. Отправленные и забранные заказы попадут сюда как долг, пока не отметишь оплату.</p></div>`;
+    for (const z of L) {
+      const key = 'z:' + z.name;
+      const un = z.unpaid.map(o => `<div class="row" style="font-size:13px"><span class="sp mut">${o.num ? '№' + esc(o.num) : 'Заказ'}${o.ext ? ' · ' + esc(o.ext) : ''} · ${dshow(o.date)} · ${ST_O[o.status] || ''}</span><span>${rub(orderTotal(o))}</span></div>`).join('');
+      h += `<div class="card"><div class="row"><b style="font-size:18px">${esc(z.name)}</b><span class="pill">Ozon</span><span class="sp"></span><button class="btn ghost sm" data-a="dToggle" data-k="${esc(key)}">${S.dOpen[key] ? 'Скрыть' : 'Подробно'}</button></div>
+      <div class="row" style="margin-top:6px"><span class="sp mut">Отгружено · ${z.shipN} заказов</span><span>${rub(z.ship)}</span></div>
+      <div class="row"><span class="sp">Должен мне${z.unpaid.length ? ` <span class="mut">· не оплачено заказов ${z.unpaid.length}</span>` : ''}</span><b class="${z.bal > 0.5 ? 'ok' : ''}" style="font-size:20px">${rub(Math.max(0, z.bal))}</b></div>
+      ${z.bal < -0.5 ? `<div class="mut" style="font-size:12px">Аванс: ${rub(-z.bal)} — зачтётся в следующие отгрузки</div>` : ''}
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-a="zPay" data-p="${esc(z.name)}">Получил оплату</button></div>
+      ${hist(key, z.entries, un)}</div>`;
+    }
+  }
+  return h;
+}
+function moneyForm(title, note, def, onSave) {
+  F = {type: 'money', save: onSave};
+  sheet(`<h3>${esc(title)}</h3>${note ? `<p class="mut" style="margin-top:0">${note}</p>` : ''}<label class="f"><span>Сумма, ₽</span><input id="m_amt" inputmode="decimal" value="${def ? Math.round(def) : ''}"></label><label class="f"><span>Комментарий</span><input id="m_note" placeholder="необязательно"></label><label class="f"><span>Дата</span><input id="m_date" type="date" value="${today()}"></label><div class="row"><button class="btn" data-a="saveMoney">Сохранить</button><button class="btn ghost" data-a="close">Отмена</button></div>`);
+}
+/* mark the oldest unpaid orders as paid while the money covers them whole; returns ids and the covered sum */
+async function allocate(orders, avail) {
+  const ids = []; let sum = 0;
+  for (const o of orders) { const t = orderTotal(o); if (sum + t > avail + 0.5) break; if (await patch('orders', o.id, {paid: true, updated: Date.now()})) { ids.push(o.id); sum += t; } }
+  return {ids, sum};
+}
+const findD = n => debts().drop.find(d => d.name === n);
+const findZ = n => debts().oz.find(z => z.name === n);
+Object.assign(A, {
+  dToggle(e) { const k = e.dataset.k; S.dOpen[k] = !S.dOpen[k]; render(); },
+  saveMoney() { const a = Math.round(num($('#m_amt').value)); if (!(a > 0)) return toast('Впиши сумму'); const f = F.save; f(a, ($('#m_note').value || '').trim(), $('#m_date').value || today()); },
+  dRefund(e) { const n = e.dataset.p, d = findD(n); moneyForm('Вернул деньги · ' + n, `Депозит сейчас ${rub(d.bal)}. Сумма уменьшит долг перед дропером.`, d.bal, async (a, note, date) => { if (await put('ledger', null, {kind: 'drop', type: 'refund', party: n, amount: a, note, date, created: Date.now()})) { toast('Записал: вернул ' + rub(a)); close(); } }); },
+  dAdd(e) { const n = e.dataset.p; moneyForm('Пополнить депозит · ' + n, 'Например, дропер перевёл деньги заранее, или возврат был не по заказу из приложения.', 0, async (a, note, date) => { if (await put('ledger', null, {kind: 'drop', type: 'add', party: n, amount: a, note, date, created: Date.now()})) { toast('Депозит +' + rub(a)); close(); } }); },
+  dPay(e) { const n = e.dataset.p, d = findD(n); moneyForm('Получил оплату · ' + n, `Должен ${rub(d.oweNet)}. Самые старые заказы, которые покрывает сумма, отметятся оплаченными.`, d.oweNet, async (a, note, date) => {
+    const cur = findD(n); const r = await allocate(cur.unpaid, a + Math.max(0, cur.credit));
+    if (await put('ledger', null, {kind: 'drop', type: 'pay', party: n, amount: a, alloc: r.sum, orders: r.ids, note, date, created: Date.now()})) { toast('Оплата записана' + (r.ids.length ? ', оплачено заказов: ' + r.ids.length : '')); close(); } }); },
+  dUse(e) { const n = e.dataset.p, d = findD(n); const mx = Math.min(d.bal, d.oweNet);
+    confirmBox(`Зачесть депозит ${n}?`, async () => { const cur = findD(n); const r = await allocate(cur.unpaid, Math.min(cur.bal, cur.oweNet) + Math.max(0, cur.credit));
+      if (!r.ids.length) { toast('Депозита не хватает ни на один заказ целиком'); return close(); }
+      const used = Math.max(0, r.sum - Math.max(0, cur.credit));
+      if (await put('ledger', null, {kind: 'drop', type: 'use', party: n, amount: used, orders: r.ids, note: 'заказов: ' + r.ids.length, date: today(), created: Date.now()})) { toast('Зачтено ' + rub(used)); close(); } },
+      'Зачесть', `Спишу до ${rub(mx)} с депозита и отмечу оплаченными самые старые неоплаченные заказы этого дропера, которые сумма покрывает целиком.`, ''); },
+  zPay(e) { const n = e.dataset.p, z = findZ(n); moneyForm('Получил оплату · ' + n, `Сейчас должен ${rub(Math.max(0, z.bal))}. Самые старые отгрузки, которые покрывает сумма, отметятся оплаченными, остаток станет авансом.`, Math.max(0, z.bal), async (a, note, date) => {
+    const cur = findZ(n); const r = await allocate(cur.unpaid, a + Math.max(0, cur.credit));
+    if (await put('ledger', null, {kind: 'ozon', type: 'pay', party: n, amount: a, alloc: r.sum, orders: r.ids, note, date, created: Date.now()})) { toast('Оплата записана' + (r.ids.length ? ', закрыто заказов: ' + r.ids.length : '')); close(); } }); },
+  delLedger(e) { const id = e.dataset.id; const x = (S.ledger || []).find(l => l.id === id); if (!x) return;
+    confirmBox('Удалить запись ' + rub(num(x.amount)) + '?', async () => { for (const oid of x.orders || []) await patch('orders', oid, {paid: false, updated: Date.now()}); if (await del('ledger', id)) { toast('Запись удалена'); close(); } }, 'Удалить', (x.orders || []).length ? 'Заказы, которые этой записью отмечены оплаченными, снова станут неоплаченными.' : 'Это действие нельзя отменить.'); },
+});
+
 function render() {
   if (F) return;
   for (const k of Object.keys(CH)) delete CH[k]; hideTT();
   document.querySelectorAll('nav button,.hb').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   if (S.login) return;
   if (!S.ready && S.tab !== 'calc') { $('#view').innerHTML = `<div class="card empty"><b>${S.err === 'config' ? 'Приложение ещё не подключено к базе' : S.err === 'permission-denied' ? 'У этой почты нет доступа' : S.err ? 'Не удалось загрузить данные' : 'Загружаю данные…'}</b><p class="mut">${S.err === 'config' ? 'Впиши настройки Firebase в начало файла index.html.' : S.err === 'permission-denied' ? 'Попроси владельца добавить почту в правила базы. <button class="btn ghost sm" data-a="logout">Выйти</button>' : S.err ? 'Данные в сохранности. Закрой и открой приложение заново.' : 'Секунду.'}</p></div>`; document.querySelectorAll('nav button,.hb').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab)); return; }
-  const v = {home: vHome, cat: vCat, stock: vStock, orders: vOrders, income: vIncome, supplies: vSupplies, calc: vCalc, an: vAnalytics}[S.tab]();
+  const v = {home: vHome, cat: vCat, stock: vStock, orders: vOrders, income: vIncome, supplies: vSupplies, calc: vCalc, an: vAnalytics, debts: vDebts}[S.tab]();
   const ae = document.activeElement; const fid = ae && ae.tagName === 'INPUT' && ae.id && $('#view').contains(ae) ? ae.id : null;
   $('#view').innerHTML = v;
   if (S.tab === 'calc') calcOut();
@@ -1079,7 +1182,7 @@ function render() {
   if (fid) { const q = document.getElementById(fid); if (q) { q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {} } }
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-tab],[data-a],[data-period],[data-im],[data-cf],[data-wf],[data-fq],[data-of],[data-sf],[data-am],[data-ap],.opt'); if (!t) return;
+  const t = e.target.closest('[data-tab],[data-a],[data-period],[data-im],[data-cf],[data-wf],[data-fq],[data-of],[data-oc],[data-df],[data-sf],[data-am],[data-ap],.opt'); if (!t) return;
   if (t.dataset.am) { S.am = t.dataset.am; return render(); }
   if (t.dataset.ap) { S.ap = t.dataset.ap; return render(); }
   if (t.dataset.tab) { S.tab = t.dataset.tab; S.q = ''; render(); scrollTo(0, 0); return; }
@@ -1089,6 +1192,8 @@ document.addEventListener('click', e => {
   if (t.dataset.wf) { S.wf = t.dataset.wf; return render(); }
   if (t.dataset.fq) { S.fo.qs = t.dataset.fq; return render(); }
   if (t.dataset.of) { S.of = t.dataset.of; return render(); }
+  if (t.dataset.oc) { S.oc = t.dataset.oc; return render(); }
+  if (t.dataset.df) { S.df = t.dataset.df; return render(); }
   if (t.dataset.sf) { S.sf = t.dataset.sf; return render(); }
   if (t.classList.contains('opt') && t.dataset.oi != null) { const it = F.items[+t.dataset.oi]; it[t.dataset.f] = t.dataset.v; renderOItems(); return; }
   const f = A[t.dataset.a]; if (f) f(t);
@@ -1102,7 +1207,7 @@ document.addEventListener('input', e => {
   if (t.classList.contains('cc')) return calcOut();
   if (F?.type === 'order' && t.classList.contains('ps')) return psResults(+t.dataset.n, t.value);
   if (F?.type === 'order' && t.classList.contains('ocom')) return oSum();
-  if (F?.type === 'order' && t.id === 'o_num') { F.forceNum = false; return; }
+  if (F?.type === 'order' && t.id === 'o_num') { F.numAuto = false; F.forceNum = false; return; }
   if (F?.type === 'product' && (t.id === 'p_col' || t.id === 'p_siz')) return renderPGrid();
   if (F?.type === 'product' && t.classList.contains('pg')) { F.qty[t.dataset.c + '|' + t.dataset.z] = t.value; return; }
   if (F?.type === 'qgrid' && t.classList.contains('qg')) { t.classList.add('ch'); return; }
@@ -1120,7 +1225,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'f_cat') { S.cf = t.value; return render(); }
   if (t.id === 'imp_file' && t.files?.[0]) {
     let data; try { data = JSON.parse(await t.files[0].text()); } catch (err) { t.value = ''; return toast('Это не файл переноса'); }
-    const cols = ['products', 'supplies', 'orders', 'moves'].filter(c => Array.isArray(data[c]));
+    const cols = ['products', 'supplies', 'orders', 'moves', 'ledger'].filter(c => Array.isArray(data[c]));
     if (!cols.length) { t.value = ''; return toast('В файле нет данных'); }
     const n = c => (data[c] || []).length;
     confirmBox(`Загрузить: товаров ${n('products')}, заказов ${n('orders')}, поставок ${n('supplies')}, движений ${n('moves')}? Записи с теми же номерами перезапишутся.`, async () => {
@@ -1201,14 +1306,14 @@ function loginScreen() {
   S.user = user; sync.textContent = 'Подключаюсь…';
   S.db = db; S.login = false;
   const CK = 'fu_data_' + user.uid;
-  try { const c = JSON.parse(LS.get(CK) || 'null'); if (c && Array.isArray(c.products)) { for (const k of ['products', 'supplies', 'orders', 'moves']) S[k] = c[k] || []; S.settings = {...DEF, ...(c.settings || {})}; S.ready = true; sync.textContent = 'Обновляю…'; } } catch (e) {}
-  let saveT = null; const saveCache = () => { clearTimeout(saveT); saveT = setTimeout(() => { LS.set(CK, JSON.stringify({products: S.products.map(p => safeImg(p.photo) ? {...p, photo: ''} : p), supplies: S.supplies, orders: S.orders, moves: S.moves, settings: S.settings})); }, 800); };
+  try { const c = JSON.parse(LS.get(CK) || 'null'); if (c && Array.isArray(c.products)) { for (const k of ['products', 'supplies', 'orders', 'moves', 'ledger']) S[k] = c[k] || []; S.settings = {...DEF, ...(c.settings || {})}; S.ready = true; sync.textContent = 'Обновляю…'; } } catch (e) {}
+  let saveT = null; const saveCache = () => { clearTimeout(saveT); saveT = setTimeout(() => { LS.set(CK, JSON.stringify({products: S.products.map(p => safeImg(p.photo) ? {...p, photo: ''} : p), supplies: S.supplies, orders: S.orders, moves: S.moves, ledger: S.ledger, settings: S.settings})); }, 800); };
   render();
   const timer = setTimeout(() => { sync.textContent = 'Медленная связь, жду данные…'; }, 15000);
   const done = new Set();
-  const ok = (name, fromCache) => { if (!fromCache) { done.add(name); saveCache(); } if (done.size >= 5) { clearTimeout(timer); sync.textContent = 'Сохранено в облаке'; } if (name === 'products' && !fromCache) migratePhotos(); };
+  const ok = (name, fromCache) => { if (!fromCache) { done.add(name); saveCache(); } if (done.size >= 6) { clearTimeout(timer); sync.textContent = 'Сохранено в облаке'; } if (name === 'products' && !fromCache) migratePhotos(); };
   const err = e => { clearTimeout(timer); sync.textContent = e && e.code === 'permission-denied' ? 'Нет доступа для ' + (S.user?.email || '') : 'Ошибка связи с хранилищем'; S.err = (e && e.code) || 'error'; render(); };
-  for (const col of ['products', 'supplies', 'orders', 'moves']) {
+  for (const col of ['products', 'supplies', 'orders', 'moves', 'ledger']) {
     db.collection(col).onSnapshot(snap => { S[col] = snap.docs.map(d => ({...d.data(), id: d.id})); ok(col, snap.metadata.fromCache); if (col === 'products' && (!snap.metadata.fromCache || snap.size)) S.ready = true; if (S.tab !== 'calc') render(); }, err);
   }
   db.doc('settings/main').onSnapshot(snap => { S.settings = {...DEF, ...(snap.exists ? snap.data() : {})}; ok('settings', snap.metadata.fromCache); if (S.tab !== 'calc') render(); }, err);
