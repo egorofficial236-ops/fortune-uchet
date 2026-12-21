@@ -1124,13 +1124,14 @@ function vDebts() {
     if (!L.length) h += `<div class="card empty"><b>Отгрузок на Ozon нет</b><p class="mut">Записывай заказы с каналом «Ozon», в поле «Дропер» укажи, кому отгружаешь. Отправленные и забранные заказы попадут сюда как долг, пока не отметишь оплату.</p></div>`;
     for (const z of L) {
       const key = 'z:' + z.name;
-      const un = z.unpaid.map(o => `<div class="row" style="font-size:13px"><span class="sp mut">${o.num ? '№' + esc(o.num) : 'Заказ'}${o.ext ? ' · ' + esc(o.ext) : ''} · ${dshow(o.date)} · ${ST_O[o.status] || ''}</span><span>${rub(orderTotal(o))}</span></div>`).join('');
+      const un = z.unpaid.map(o => `<div class="row" style="padding:8px 0;border-top:1px solid #e3eaf3;align-items:flex-start"><div class="sp"><b style="font-size:16px;word-break:break-all">${o.ext ? esc(o.ext) : '<span class="bad">№ Ozon не указан</span>'}</b><div class="mut" style="font-size:12px">${dshow(o.date)} · ${ST_O[o.status] || ''}${o.num ? ' · порядк. №' + esc(o.num) : ''}${(o.items || []).length ? ' · ' + esc((o.items || []).map(i => iname(i) + (num(i.qty) > 1 ? ' ×' + num(i.qty) : '')).join(', ')) : ''}</div></div><b style="white-space:nowrap">${rub(orderTotal(o))}</b>${o.ext ? '' : `<button class="btn ghost sm" data-a="editOrder" data-id="${esc(o.id)}">Вписать №</button>`}</div>`).join('');
       h += `<div class="card"><div class="row"><b style="font-size:18px">${esc(z.name)}</b><span class="pill">Ozon</span><span class="sp"></span><button class="btn ghost sm" data-a="dToggle" data-k="${esc(key)}">${S.dOpen[key] ? 'Скрыть' : 'Подробно'}</button></div>
       <div class="row" style="margin-top:6px"><span class="sp mut">Отгружено · ${z.shipN} заказов</span><span>${rub(z.ship)}</span></div>
       <div class="row"><span class="sp">Должен мне${z.unpaid.length ? ` <span class="mut">· не оплачено заказов ${z.unpaid.length}</span>` : ''}</span><b class="${z.bal > 0.5 ? 'ok' : ''}" style="font-size:20px">${rub(Math.max(0, z.bal))}</b></div>
       ${z.bal < -0.5 ? `<div class="mut" style="font-size:12px">Аванс: ${rub(-z.bal)} — зачтётся в следующие отгрузки</div>` : ''}
-      <div class="row" style="margin-top:10px"><button class="btn sm" data-a="zPay" data-p="${esc(z.name)}">Получил оплату</button></div>
-      ${hist(key, z.entries, un)}</div>`;
+      ${z.unpaid.length ? `<div style="margin-top:10px"><div class="mut" style="font-size:13px;font-weight:700;margin-bottom:2px">За какие заказы должен (№ Ozon):</div>${un}</div>` : ''}
+      <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><button class="btn sm" data-a="zPay" data-p="${esc(z.name)}">Получил оплату</button>${z.unpaid.length ? `<button class="btn sm ghost" data-a="zCopy" data-p="${esc(z.name)}">Скопировать список</button>` : ''}</div>
+      ${hist(key, z.entries, '')}</div>`;
     }
   }
   return h;
@@ -1164,6 +1165,11 @@ Object.assign(A, {
   zPay(e) { const n = e.dataset.p, z = findZ(n); moneyForm('Получил оплату · ' + n, `Сейчас должен ${rub(Math.max(0, z.bal))}. Самые старые отгрузки, которые покрывает сумма, отметятся оплаченными, остаток станет авансом.`, Math.max(0, z.bal), async (a, note, date) => {
     const cur = findZ(n); const r = await allocate(cur.unpaid, a + Math.max(0, cur.credit));
     if (await put('ledger', null, {kind: 'ozon', type: 'pay', party: n, amount: a, alloc: r.sum, orders: r.ids, note, date, created: Date.now()})) { toast('Оплата записана' + (r.ids.length ? ', закрыто заказов: ' + r.ids.length : '')); close(); } }); },
+  zCopy(e) { const z = findZ(e.dataset.p); if (!z) return;
+    const txt = 'Неоплаченные заказы Ozon (' + z.name + '):\n' + z.unpaid.map(o => (o.ext || 'без №') + ' — ' + Math.round(orderTotal(o)) + ' ₽').join('\n') + '\nИтого: ' + Math.round(z.unpaidSum) + ' ₽' + (z.credit > 0.5 ? '\nАванс уже получен: ' + Math.round(z.credit) + ' ₽, к оплате: ' + Math.round(Math.max(0, z.bal)) + ' ₽' : '');
+    const fb = () => { const t = document.createElement('textarea'); t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} t.remove(); return ok; };
+    const done = ok => toast(ok ? 'Список скопирован — вставь его в чат' : 'Не получилось скопировать');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => done(true), () => done(fb())); else done(fb()); },
   delLedger(e) { const id = e.dataset.id; const x = (S.ledger || []).find(l => l.id === id); if (!x) return;
     confirmBox('Удалить запись ' + rub(num(x.amount)) + '?', async () => { for (const oid of x.orders || []) await patch('orders', oid, {paid: false, updated: Date.now()}); if (await del('ledger', id)) { toast('Запись удалена'); close(); } }, 'Удалить', (x.orders || []).length ? 'Заказы, которые этой записью отмечены оплаченными, снова станут неоплаченными.' : 'Это действие нельзя отменить.'); },
 });
