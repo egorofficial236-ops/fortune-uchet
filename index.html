@@ -42,7 +42,7 @@ claude-header{display:flex;align-items:center;gap:12px;background:var(--navy);co
 .hb{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:12px;min-height:40px;padding:6px 10px;display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px;cursor:pointer}.hb svg{width:20px;height:20px}.hb.on{background:var(--acc)}@media(max-width:520px){.hb span{display:none}}
 main{max-width:860px;margin:0 auto;padding:16px}
 </style>
-<claude-header><div class="brand"><div class="logo">F</div><div><b>Fortune · Учёт</b><small id="sync">Подключаюсь…</small></div></div><button class="hb" data-tab="debts" aria-label="Расчёты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10M7 12h10M7 17h6"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg><span>Расчёты</span></button><button class="hb" data-tab="an" aria-label="Аналитика"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg><span>Аналитика</span></button><button class="hb" data-tab="calc" aria-label="Калькулятор цены"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg><span>Калькулятор</span></button></claude-header>
+<claude-header><div class="brand"><div class="logo">F</div><div><b>Fortune · Учёт</b><small id="sync">Подключаюсь…</small></div></div><button class="hb" data-tab="exp" aria-label="Расходы"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M16 13h2M2 10h20M6 6V4h12v2"/></svg><span>Расходы</span></button><button class="hb" data-tab="debts" aria-label="Расчёты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10M7 12h10M7 17h6"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg><span>Расчёты</span></button><button class="hb" data-tab="an" aria-label="Аналитика"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg><span>Аналитика</span></button><button class="hb" data-tab="calc" aria-label="Калькулятор цены"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg><span>Калькулятор</span></button></claude-header>
 
 <style>
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
@@ -164,7 +164,7 @@ const ST_O = {new: 'Новый', shipped: 'Отправлен', done: 'Забр�
 const ST_S = {ordered: 'Заказано', transit: 'В пути', received: 'Принято'};
 const CHANNELS = ['Дропер', 'Авито', 'Ozon', 'Розница', 'Опт', 'Другое'];
 const DEF = {cny: 0, usd: 0, usdPerKg: 0, commission: 0, extra: 0, low: 2, whs: ['Москва', 'Тюмень']};
-const S = {products: [], supplies: [], orders: [], moves: [], ledger: [], oc: 'all', df: 'drop', dOpen: {}, settings: {...DEF}, tab: 'home', hist: false, ready: false, err: '', period: 'month', ap: 'month', am: 'prof', im: 'done', cf: 'all', avail: true, wf: 'all', fo: {open: false, sort: 'name', pmin: '', pmax: '', qs: 'all', size: ''}, of: 'active', sf: 'all', q: '', loaded: 0, db: null, ro: false};
+const S = {products: [], supplies: [], orders: [], moves: [], ledger: [], expenses: [], ef: 'all', oc: 'all', df: 'drop', dOpen: {}, settings: {...DEF}, tab: 'home', hist: false, ready: false, err: '', period: 'month', ap: 'month', am: 'prof', im: 'done', cf: 'all', avail: true, wf: 'all', fo: {open: false, sort: 'name', pmin: '', pmax: '', qs: 'all', size: ''}, of: 'active', sf: 'all', q: '', loaded: 0, db: null, ro: false};
 
 /* ---------- calculations ---------- */
 const whs = () => { const w = S.settings.whs; return Array.isArray(w) && w.length ? w : DEF.whs; };
@@ -368,7 +368,8 @@ function vHome() {
   <div class="kpi"><span>На складе</span><b>${units} шт</b><i>${Object.keys(perW).length > 1 ? Object.entries(perW).map(([w, v]) => esc(w) + ' ' + v).join(' · ') + '<br>' : ''}по себестоимости ${rub(value)}</i></div>
   <div class="kpi"><span>Поставки в пути</span><b>${rub(transitSum)}</b><i>${transitS.length} поставк(и)</i></div>
   <div class="kpi"><span>Отправлено, ждём</span><b>${shipped.length}</b><i>на ${rub(shipped.reduce((a, o) => a + orderTotal(o), 0))}</i></div>
-  <div class="kpi"><span>Не оплачено</span><b>${rub(waitSum)}</b><i>${wait.length} заказ(ов) · возвратов ${ret}</i></div></div>`;
+  <div class="kpi"><span>Не оплачено</span><b>${rub(waitSum)}</b><i>${wait.length} заказ(ов) · возвратов ${ret}</i></div>
+  <div class="kpi" data-tab="exp" style="cursor:pointer"><span>Расходы</span><b>${rub(expSum())}</b><i>чистая прибыль <b class="${rev - cogs - comm - expSum() >= 0 ? 'ok' : 'bad'}">${rub(rev - cogs - comm - expSum())}</b></i></div></div>`;
   if (!S.products.length) h += `<div class="card"><h3 style="font-size:19px;margin-bottom:12px">Как начать</h3><ol class="steps"><li><div><b>Добавь товар</b><div class="mut">Название, цвета, размеры и цена для дропа</div></div></li><li><div><b>Оформи поставку</b><div class="mut">Цена в юанях, вес, курс, $/кг — себестоимость посчитается сама</div></div></li><li><div><b>Прими поставку</b><div class="mut">Укажи, сколько пришло, — остатки появятся</div></div></li><li><div><b>Записывай заказы</b><div class="mut">Товар сразу списывается с остатка</div></div></li></ol><div class="row" style="margin-top:14px"><button class="btn" data-a="newProduct">Добавить товар</button></div></div>`;
   if (Object.keys(byCh).length) h += `<div class="card"><h3 style="font-size:17px;margin-bottom:10px">Выручка по каналам</h3>${Object.entries(byCh).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div style="margin-bottom:9px"><div class="row"><b>${esc(k)}</b><span class="sp"></span><b>${rub(v)}</b></div><div class="bar"><i style="width:${v / chMax * 100}%"></i></div></div>`).join('')}</div>`;
   if (topL.length) h += `<div class="card list"><h3 style="font-size:17px;margin-bottom:6px">Хиты продаж</h3>${topL.map(([pid, q]) => `<div class="it"><div class="sp t">${esc(pid.startsWith('c:') ? pid.slice(2) : pname(pid))}</div><b>${q} шт</b></div>`).join('')}</div>`;
@@ -435,7 +436,8 @@ function vIncome() {
   <div class="chips"><button class="chip ${S.im === 'done' ? 'on' : ''}" data-im="done">Забранные</button><button class="chip ${S.im === 'all' ? 'on' : ''}" data-im="all">Все в работе (ожидаемый)</button></div>
   <div class="kpis"><div class="kpi hero"><span>${S.im === 'done' ? 'Прибыль' : 'Ожидаемая прибыль'}</span><b>${rub(prof)}</b><i>${rows.length} заказ(ов) · маржа ${rev ? fx(prof / rev * 100, 0) : 0}%</i></div>
   <div class="kpi"><span>Выручка</span><b>${rub(rev)}</b></div><div class="kpi"><span>Себестоимость</span><b>${rub(cost)}</b><i>комиссии ${rub(comm)}</i></div>
-  <div class="kpi"><span>Средний чек</span><b>${rub(rows.length ? rev / rows.length : 0)}</b></div><div class="kpi"><span>Прибыль с заказа</span><b>${rub(rows.length ? prof / rows.length : 0)}</b></div></div>`;
+  <div class="kpi"><span>Средний чек</span><b>${rub(rows.length ? rev / rows.length : 0)}</b></div><div class="kpi"><span>Прибыль с заказа</span><b>${rub(rows.length ? prof / rows.length : 0)}</b></div>
+  <div class="kpi" data-tab="exp" style="cursor:pointer"><span>Расходы</span><b>${rub(expSum())}</b><i>продвижение, упаковка…</i></div><div class="kpi"><span>${S.im === 'done' ? 'Чистая прибыль' : 'Чистая (ожидаемая)'}</span><b class="${prof - expSum() >= 0 ? 'ok' : 'bad'}">${rub(prof - expSum())}</b><i>после расходов</i></div></div>`;
   { const rr = S.orders.filter(o => o.status === 'returned' && inPeriod(o.date)), cc = S.orders.filter(o => o.status === 'cancelled' && inPeriod(o.date));
     if (rr.length || cc.length) h += `<div class="card" style="padding:11px 14px;font-size:14px"><b class="bad">Не учтено в доходе:</b> ${[rr.length ? 'возвраты ' + rr.length + ' на ' + rub(rr.reduce((a, o) => a + orderTotal(o), 0)) : '', cc.length ? 'отмены ' + cc.length + ' на ' + rub(cc.reduce((a, o) => a + orderTotal(o), 0)) : ''].filter(Boolean).join(' · ')}</div>`; }
   if (!rows.length) return h + `<div class="card empty"><b>За этот период заказов нет</b><p class="mut">${S.im === 'done' ? 'Сюда попадают заказы со статусом «Забран». Переключи на «Все в работе», чтобы увидеть ожидаемый доход.' : 'Запиши заказ во вкладке «Заказы».'}</p></div>`;
@@ -1068,6 +1070,56 @@ function vAnalytics() {
 }
 
 
+/* ---------- expenses: Avito promotion, paid views, packaging, etc. ---------- */
+const EXP_CATS = ['Продвижение', 'Просмотры', 'Упаковка', 'Доставка', 'Реклама', 'Другое'];
+const EXP_COL = {'Продвижение': '#1e7bff', 'Просмотры': '#7a5cff', 'Упаковка': '#e0a100', 'Доставка': '#14b383', 'Реклама': '#ff4d5e', 'Другое': '#8a9bb5'};
+const expIn = () => (S.expenses || []).filter(e => inPeriod(e.date));
+const expSum = () => expIn().reduce((a, e) => a + num(e.amount), 0);
+function vExpenses() {
+  const per = [['day', 'Сегодня'], ['week', '7 дней'], ['month', 'Месяц'], ['all', 'Всё время']];
+  const all = expIn(); const L = all.filter(e => S.ef === 'all' || e.cat === S.ef).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.created || 0) - (a.created || 0));
+  const tot = all.reduce((a, e) => a + num(e.amount), 0);
+  const byC = {}; all.forEach(e => byC[e.cat || 'Другое'] = (byC[e.cat || 'Другое'] || 0) + num(e.amount));
+  const cL = Object.entries(byC).sort((a, b) => b[1] - a[1]); const cMax = Math.max(1, ...cL.map(c => c[1]));
+  const done = S.orders.filter(o => o.status === 'done' && inPeriod(o.doneAt || o.date));
+  const prof = done.reduce((a, o) => a + orderProfit(o), 0);
+  let h = `<div class="h"><h2>Расходы</h2><button class="btn sm" data-a="newExp">+ Расход</button></div>
+  <div class="chips">${per.map(([k, t]) => `<button class="chip ${S.period === k ? 'on' : ''}" data-period="${k}">${t}</button>`).join('')}</div>
+  <div class="kpis"><div class="kpi hero"><span>Расходы за период</span><b>${rub(tot)}</b><i>${all.length} запис(ей)</i></div>
+  <div class="kpi"><span>Прибыль с заказов</span><b>${rub(prof)}</b><i>забранные заказы</i></div>
+  <div class="kpi"><span>Чистая прибыль</span><b class="${prof - tot >= 0 ? 'ok' : 'bad'}">${rub(prof - tot)}</b><i>прибыль минус расходы</i></div>
+  <div class="kpi"><span>Расход на заказ</span><b>${rub(done.length ? tot / done.length : 0)}</b><i>${done.length} забранн(ых)</i></div></div>`;
+  if (cL.length) h += `<div class="card"><h3 style="font-size:17px;margin-bottom:10px">По статьям</h3>${cL.map(([c, v]) => `<div style="margin-bottom:9px"><div class="row" style="font-size:14px"><b>${esc(c)}</b><span class="mut">${fx(v / (tot || 1) * 100, 0)}%</span><span class="sp"></span><b>${rub(v)}</b></div><div class="bar"><i style="width:${v / cMax * 100}%;background:${EXP_COL[c] || '#8a9bb5'}"></i></div></div>`).join('')}</div>`;
+  const cats = [...new Set(all.map(e => e.cat || 'Другое'))];
+  if (cats.length > 1) h += `<div class="chips"><button class="chip ${S.ef === 'all' ? 'on' : ''}" data-ef="all">Все</button>${EXP_CATS.filter(c => cats.includes(c)).map(c => `<button class="chip ${S.ef === c ? 'on' : ''}" data-ef="${esc(c)}">${esc(c)}</button>`).join('')}</div>`;
+  if (!L.length) h += `<div class="card empty"><b>Расходов пока нет</b><p class="mut">Записывай продвижение и просмотры на Авито, упаковку и другие траты — они вычтутся из прибыли.</p><button class="btn" data-a="newExp">+ Добавить расход</button></div>`;
+  else h += `<div class="card" style="padding:6px 14px">${L.map(e => `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line,#e3eaf3)"><i style="width:10px;height:10px;border-radius:50%;background:${EXP_COL[e.cat] || '#8a9bb5'};flex:none"></i><div class="sp"><b>${esc(e.cat || 'Другое')}</b>${e.note ? ` <span class="mut">· ${esc(e.note)}</span>` : ''}<div class="mut" style="font-size:13px">${dshow(e.date)}</div></div><b>${rub(num(e.amount))}</b><button class="btn ghost sm" data-a="editExp" data-id="${esc(e.id)}" aria-label="Изменить">✎</button><button class="btn ghost sm" data-a="delExp" data-id="${esc(e.id)}" aria-label="Удалить">✕</button></div>`).join('')}</div>`;
+  return h;
+}
+function expForm(e) {
+  F = {type: 'exp', id: e ? e.id : null, cat: e ? (e.cat || 'Другое') : 'Продвижение'};
+  sheet(`<h3>${e ? 'Изменить расход' : 'Новый расход'}</h3>
+  <div class="chips" style="flex-wrap:wrap">${EXP_CATS.map(c => `<button class="chip ${F.cat === c ? 'on' : ''}" data-ec="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+  <label class="f"><span>Сумма, ₽</span><input id="x_amt" inputmode="decimal" value="${e ? num(e.amount) : ''}" placeholder="например, 150"></label>
+  <label class="f"><span>Комментарий</span><input id="x_note" value="${e ? esc(e.note || '') : ''}" placeholder="за что — необязательно"></label>
+  <label class="f"><span>Дата</span><input id="x_date" type="date" value="${e ? esc(e.date || today()) : today()}"></label>
+  <div class="row"><button class="btn" data-a="saveExp">Сохранить</button><button class="btn ghost" data-a="close">Отмена</button></div>`);
+  setTimeout(() => { const i = $('#x_amt'); if (i && !e) i.focus(); }, 60);
+}
+Object.assign(A, {
+  newExp() { expForm(null); },
+  editExp(el) { const e = (S.expenses || []).find(x => x.id === el.dataset.id); if (e) expForm(e); },
+  async saveExp() {
+    const a = Math.round(num($('#x_amt').value) * 100) / 100; if (!(a > 0)) return toast('Впиши сумму');
+    const d = {cat: F.cat || 'Другое', amount: a, note: ($('#x_note').value || '').trim(), date: $('#x_date').value || today(), updated: Date.now()};
+    const id = F.id;
+    if (id) { if (await patch('expenses', id, d)) { toast('Расход изменён'); close(); } }
+    else { d.created = Date.now(); if (await put('expenses', null, d)) { toast('Записал расход ' + rub(a)); close(); } }
+  },
+  delExp(el) { const id = el.dataset.id; const e = (S.expenses || []).find(x => x.id === id); if (!e) return;
+    confirmBox('Удалить расход ' + rub(num(e.amount)) + '?', async () => { if (await del('expenses', id)) { toast('Удалено'); close(); } }); },
+});
+
 /* ---------- settlements: dropper deposits for returns, money owed by droppers and by the Ozon partner ---------- */
 const OFF_ST = ['returned', 'cancelled'];
 const partyOf = o => ((o.dropper || '').trim() || ((o.channel || 'Дропер') === 'Ozon' ? 'Ozon' : 'Без имени'));
@@ -1180,7 +1232,7 @@ function render() {
   document.querySelectorAll('nav button,.hb').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   if (S.login) return;
   if (!S.ready && S.tab !== 'calc') { $('#view').innerHTML = `<div class="card empty"><b>${S.err === 'config' ? 'Приложение ещё не подключено к базе' : S.err === 'permission-denied' ? 'У этой почты нет доступа' : S.err ? 'Не удалось загрузить данные' : 'Загружаю данные…'}</b><p class="mut">${S.err === 'config' ? 'Впиши настройки Firebase в начало файла index.html.' : S.err === 'permission-denied' ? 'Попроси владельца добавить почту в правила базы. <button class="btn ghost sm" data-a="logout">Выйти</button>' : S.err ? 'Данные в сохранности. Закрой и открой приложение заново.' : 'Секунду.'}</p></div>`; document.querySelectorAll('nav button,.hb').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab)); return; }
-  const v = {home: vHome, cat: vCat, stock: vStock, orders: vOrders, income: vIncome, supplies: vSupplies, calc: vCalc, an: vAnalytics, debts: vDebts}[S.tab]();
+  const v = {home: vHome, cat: vCat, stock: vStock, orders: vOrders, income: vIncome, supplies: vSupplies, calc: vCalc, an: vAnalytics, debts: vDebts, exp: vExpenses}[S.tab]();
   const ae = document.activeElement; const fid = ae && ae.tagName === 'INPUT' && ae.id && $('#view').contains(ae) ? ae.id : null;
   $('#view').innerHTML = v;
   if (S.tab === 'calc') calcOut();
@@ -1188,7 +1240,7 @@ function render() {
   if (fid) { const q = document.getElementById(fid); if (q) { q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {} } }
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-tab],[data-a],[data-period],[data-im],[data-cf],[data-wf],[data-fq],[data-of],[data-oc],[data-df],[data-sf],[data-am],[data-ap],.opt'); if (!t) return;
+  const t = e.target.closest('[data-tab],[data-a],[data-period],[data-im],[data-cf],[data-wf],[data-fq],[data-of],[data-oc],[data-df],[data-ef],[data-ec],[data-sf],[data-am],[data-ap],.opt'); if (!t) return;
   if (t.dataset.am) { S.am = t.dataset.am; return render(); }
   if (t.dataset.ap) { S.ap = t.dataset.ap; return render(); }
   if (t.dataset.tab) { S.tab = t.dataset.tab; S.q = ''; render(); scrollTo(0, 0); return; }
@@ -1200,6 +1252,8 @@ document.addEventListener('click', e => {
   if (t.dataset.of) { S.of = t.dataset.of; return render(); }
   if (t.dataset.oc) { S.oc = t.dataset.oc; return render(); }
   if (t.dataset.df) { S.df = t.dataset.df; return render(); }
+  if (t.dataset.ef) { S.ef = t.dataset.ef; return render(); }
+  if (t.dataset.ec) { document.querySelectorAll('[data-ec]').forEach(b => b.classList.toggle('on', b === t)); if (F) F.cat = t.dataset.ec; return; }
   if (t.dataset.sf) { S.sf = t.dataset.sf; return render(); }
   if (t.classList.contains('opt') && t.dataset.oi != null) { const it = F.items[+t.dataset.oi]; it[t.dataset.f] = t.dataset.v; renderOItems(); return; }
   const f = A[t.dataset.a]; if (f) f(t);
@@ -1231,7 +1285,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'f_cat') { S.cf = t.value; return render(); }
   if (t.id === 'imp_file' && t.files?.[0]) {
     let data; try { data = JSON.parse(await t.files[0].text()); } catch (err) { t.value = ''; return toast('Это не файл переноса'); }
-    const cols = ['products', 'supplies', 'orders', 'moves', 'ledger'].filter(c => Array.isArray(data[c]));
+    const cols = ['products', 'supplies', 'orders', 'moves', 'ledger', 'expenses'].filter(c => Array.isArray(data[c]));
     if (!cols.length) { t.value = ''; return toast('В файле нет данных'); }
     const n = c => (data[c] || []).length;
     confirmBox(`Загрузить: товаров ${n('products')}, заказов ${n('orders')}, поставок ${n('supplies')}, движений ${n('moves')}? Записи с теми же номерами перезапишутся.`, async () => {
@@ -1312,14 +1366,14 @@ function loginScreen() {
   S.user = user; sync.textContent = 'Подключаюсь…';
   S.db = db; S.login = false;
   const CK = 'fu_data_' + user.uid;
-  try { const c = JSON.parse(LS.get(CK) || 'null'); if (c && Array.isArray(c.products)) { for (const k of ['products', 'supplies', 'orders', 'moves', 'ledger']) S[k] = c[k] || []; S.settings = {...DEF, ...(c.settings || {})}; S.ready = true; sync.textContent = 'Обновляю…'; } } catch (e) {}
-  let saveT = null; const saveCache = () => { clearTimeout(saveT); saveT = setTimeout(() => { LS.set(CK, JSON.stringify({products: S.products.map(p => safeImg(p.photo) ? {...p, photo: ''} : p), supplies: S.supplies, orders: S.orders, moves: S.moves, ledger: S.ledger, settings: S.settings})); }, 800); };
+  try { const c = JSON.parse(LS.get(CK) || 'null'); if (c && Array.isArray(c.products)) { for (const k of ['products', 'supplies', 'orders', 'moves', 'ledger', 'expenses']) S[k] = c[k] || []; S.settings = {...DEF, ...(c.settings || {})}; S.ready = true; sync.textContent = 'Обновляю…'; } } catch (e) {}
+  let saveT = null; const saveCache = () => { clearTimeout(saveT); saveT = setTimeout(() => { LS.set(CK, JSON.stringify({products: S.products.map(p => safeImg(p.photo) ? {...p, photo: ''} : p), supplies: S.supplies, orders: S.orders, moves: S.moves, ledger: S.ledger, expenses: S.expenses, settings: S.settings})); }, 800); };
   render();
   const timer = setTimeout(() => { sync.textContent = 'Медленная связь, жду данные…'; }, 15000);
   const done = new Set();
-  const ok = (name, fromCache) => { if (!fromCache) { done.add(name); saveCache(); } if (done.size >= 6) { clearTimeout(timer); sync.textContent = 'Сохранено в облаке'; } if (name === 'products' && !fromCache) migratePhotos(); };
+  const ok = (name, fromCache) => { if (!fromCache) { done.add(name); saveCache(); } if (done.size >= 7) { clearTimeout(timer); sync.textContent = 'Сохранено в облаке'; } if (name === 'products' && !fromCache) migratePhotos(); };
   const err = e => { clearTimeout(timer); sync.textContent = e && e.code === 'permission-denied' ? 'Нет доступа для ' + (S.user?.email || '') : 'Ошибка связи с хранилищем'; S.err = (e && e.code) || 'error'; render(); };
-  for (const col of ['products', 'supplies', 'orders', 'moves', 'ledger']) {
+  for (const col of ['products', 'supplies', 'orders', 'moves', 'ledger', 'expenses']) {
     db.collection(col).onSnapshot(snap => { S[col] = snap.docs.map(d => ({...d.data(), id: d.id})); ok(col, snap.metadata.fromCache); if (col === 'products' && (!snap.metadata.fromCache || snap.size)) S.ready = true; if (S.tab !== 'calc') render(); }, err);
   }
   db.doc('settings/main').onSnapshot(snap => { S.settings = {...DEF, ...(snap.exists ? snap.data() : {})}; ok('settings', snap.metadata.fromCache); if (S.tab !== 'calc') render(); }, err);
